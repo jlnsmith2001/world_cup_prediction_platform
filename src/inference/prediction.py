@@ -1,11 +1,14 @@
-from xgboost import XGBClassifier
 from inference.inference_functions import gather_match_features
+import joblib 
 
-xg_model = XGBClassifier() 
-xg_model.load_model("models/xgboost_worldcup_model.json")
+scaler = joblib.load("models/scaler_2000.joblib")
+lr_model = joblib.load("models/logistic_regression_worldcup_model.joblib")
 
-features = gather_match_features("FR", "EN", "2026-07-18", "FIFA World Cup", "United States")
-prediction = xg_model.predict(features) 
+features = gather_match_features("Algeria", "Ghana", "2022-01-05", "Friendly", "Qatar")
+scaled_features = scaler.transform(features)
+
+prediction = lr_model.predict(scaled_features) 
+probabilities = lr_model.predict_proba(scaled_features)
 
 class_names = {
     0: "away_win",
@@ -14,10 +17,9 @@ class_names = {
 }
 
 prediction_label = class_names[prediction[0]] 
+print("start") 
+print(features.T) 
 
-print("prediction:", prediction)
-print("prediction[0]:", prediction[0])
-print("lookup:", class_names[prediction[0]])
-print("prediction_label:", prediction_label)
+
 
 

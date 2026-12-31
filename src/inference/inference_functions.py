@@ -21,7 +21,7 @@ def elo_checker(team, date): #takes in a date and a team
     return team_rating # then return it 
 
 
-#todo: refactor elo / rank to avoid duplicate logic 
+
 def rank_checker(team, date): 
     rank = pd.read_csv("../data/cleaned/elo_ratings.csv")
     team_history = rank[(rank["team_a"] == team) | (rank["team_b"] == team)].copy()
@@ -39,10 +39,29 @@ def rank_checker(team, date):
 
     return team_rank 
 
+def get_pre_match_elo_rank(team, date):
+    elo = pd.read_csv("../data/cleaned/elo_ratings.csv")
+    team_history = elo[(elo["team_a"] == team) | (elo["team_b"] == team)].copy() 
+    team_history["date"] = pd.to_datetime(team_history["date"])
+    prev_dates = team_history[team_history["date"] < date]
+    if prev_dates.empty: 
+        return None 
+
+    latest_date = prev_dates[prev_dates["date"] == prev_dates["date"].max()]
+    latest_val = latest_date.iloc[0]
+    if latest_val["team_a"] == team:
+        prematch_elo = latest_val["team_a_rating"] 
+        prematch_rank = latest_val["team_a_rank"]
+    else:
+        prematch_elo = latest_val["team_b_rating"]
+        prematch_rank = latest_val["team_b_rank"]
+
+    return prematch_elo, prematch_rank 
+
 
 def last_5_checker(team, date): 
-    matches = pd.read_csv("../data/cleaned/elo_ratings.csv") #again, read in date, 
-    team_history = matches[(matches["team_a"] == team) | (matches["team_b"] == team)].copy()  #ensure the team represented is either team a or b 
+    matches = pd.read_csv("../data/processed/matches_elo_merged_processed.csv") #again, read in date, 
+    team_history = matches[(matches["home_team"] == team) | (matches["away_team"] == team)].copy()  #ensure the team represented is either team a or b 
     team_history["date"] = pd.to_datetime(team_history["date"])  #ensure date is being converted to date time 
     prev_dates = team_history[team_history["date"] < date] #previous matches are represented by anything before the input date 
     prev_dates = prev_dates.sort_values(by = "date", ascending = False) #then sort by date, ascending = false, so all the most recent matches are at the top of the dataframe 
@@ -58,19 +77,19 @@ def last_5_checker(team, date):
     num_matches = latest5_matches.shape[0]
 
     for _, match in latest5_matches.iterrows() : #_ would be replaced by index but we dont need index so just _, match 
-        if match["team_a"] == team:  #if itsteam a, 
-            tot_goals_scored += match["team_a_score"] #reflect goals scored and conceded 
-            tot_goals_conceded += match["team_b_score"]
-            if match["team_a_score"] > match["team_b_score"]: #and do the same for w/l 
+        if match["home_team"] == team:  #if its the home team
+            tot_goals_scored += match["home_score"] #reflect goals scored and conceded 
+            tot_goals_conceded += match["away_score"]
+            if match["home_score"] > match["away_score"]: #and do the same for w/l 
                 num_wins += 1 
-            elif match["team_a_score"] < match["team_b_score"]:
+            elif match["home_score"] < match["away_score"]:
                 num_losses += 1
         else: #otherwise that indicates its team b, so update accordingly
-            tot_goals_scored += match["team_b_score"]
-            tot_goals_conceded += match["team_a_score"]
-            if match["team_b_score"] > match["team_a_score"]:
+            tot_goals_scored += match["away_score"]
+            tot_goals_conceded += match["home_score"]
+            if match["away_score"] > match["home_score"]:
                 num_wins += 1 
-            elif match["team_b_score"] < match["team_a_score"]:
+            elif match["away_score"] < match["home_score"]:
                 num_losses += 1
 
     win_rate = num_wins / num_matches  
@@ -143,10 +162,10 @@ def gather_match_features(home_team, away_team, date, tourney, location):
    
    match_features = {}
    
-   match_features["home_elo"] = home_elo
-   match_features["away_elo"] = away_elo
-   match_features["home_ranking"] = home_rank
-   match_features["away_ranking"] = away_rank
+   match_features["home_pre_rating"] = home_elo
+   match_features["away_pre_rating"] = away_elo
+   match_features["home_pre_rank"] = home_rank
+   match_features["away_pre_rank"] = away_rank
    match_features["elo_difference"] = elo_diff
    match_features["rank_difference"] = rank_diff
    match_features["home_last5_W"] = home_win_r 
@@ -164,5 +183,17 @@ def gather_match_features(home_team, away_team, date, tourney, location):
    print(match_df.isna().sum().sum())
    return match_df
 
+print("hello test start")
+print(get_pre_match_elo_rank("DZ", "2022-01-05"))
+print('end')
 
-print(gather_match_features("ES", "AR", "2026-07-19", "FIFA World Cup", "United States").T)
+
+
+
+
+
+
+
+
+
+
